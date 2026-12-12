@@ -8,12 +8,12 @@ alias .='ls -lA --group-directories-first'
 
 #	.. (DOT DOT) - up one directory (& ls)
 #_________________________________________________________________
-alias ..='cd .. && ls'
+alias ..='cd .. && .'
 
 
 #	... (DOT DOT DOT) - up 2 directories (& ls)
 #_________________________________________________________________
-alias ...='cd ../.. && ls'
+alias ...='cd ../.. && .'
 
 
 #	+x (PLUS X) - chmod +x
@@ -48,7 +48,7 @@ alias calc='bc -l'
 #_________________________________________________________________
 fn_cdls() {
   cd "$1"
-  ls
+  .
 }
 alias cdd='fn_cdls'
 alias cdls='fn_cdls'
@@ -58,17 +58,6 @@ alias lscd='fn_cdls'
 #	Get CPU info
 #_________________________________________________________________
 alias cpuinfo='lscpu'
-
-
-#	docker-compose DOWN
-#_________________________________________________________________
-alias dcdown='docker-compose down'
-alias dcdn='docker-compose down'
-
-
-#	docker-compose UP
-#_________________________________________________________________
-alias dcup='docker-compose up -d'
 
 
 #	INSTALL from .deb file
@@ -82,11 +71,6 @@ alias download='wget -c'
 alias dl='wget -c'
 
 
-#	EDIT docker-compose.yml
-#_________________________________________________________________
-alias edcy='[ -e "./docker-compose.yaml" ] && nano docker-compose.yaml || nano docker-compose.yml'
-
-
 #	EDIT (file using nano editor)
 #_________________________________________________________________
 alias edit='nano'
@@ -95,11 +79,6 @@ alias edit='nano'
 #	output file tree as text (ctrl+F!)
 #_________________________________________________________________
 alias filetree="find . -print | sed -e 's;[^/]*/;|____;g;s;____|; |;g' > .filetree && xdg-open .filetree"
-
-
-#	fix nano key bindings
-#_________________________________________________________________
-alias fixnano='wget -c https://raw.githubusercontent.com/don-ferris/bash-scripts/main/fixnano.sh && bash ./fixnano.sh" & aliases'
 
 
 #	git pull
@@ -116,20 +95,6 @@ alias gitpush='clear && echo "$GITTOKEN" | xclip -selection clipboard && git com
 #	git token
 #_________________________________________________________________
 alias gittoken='[[ -z "$GITTOKEN" ]] && echo "GITTOKEN environment variable is not set. Edit ~/.bashrc and add a line near the bottom that says export gittoken=[your Github PAT]" || (echo "$GITTOKEN" | xclip -selection clipboard && echo "GitHub Personal Access Token has been copied to the clipboard.")'
-
-#	GO (to a Docker container directory)
-#_________________________________________________________________
-fn_go() {
-  if [ -d "~/docker/$1" ]; then
-    cd ~/docker/$1
-  elif [ -d "~/docker/$1" ]; then
-    cd ~/docker/$1
-  else
-    cd ~/docker
-  fi
-  ls
-}
-alias go='fn_go'
 
 
 #	INST - apt -install
@@ -171,7 +136,7 @@ alias nuke='rm -rf'
 
 #	PING (quick ping)
 #_________________________________________________________________
-alias ping='ping -c 8 -i .2'
+alias ping='ping -c 4 -i .2'
 
 
 #	PYTHON3
@@ -193,7 +158,7 @@ fn_scripts() {
 	fi
 	pushd ~/scripts
 	chmod +x *
-	ls -al
+	.
 	echo "Current directory is now ~/scripts. Use popd to return to the previous directory."
 }
 alias scripts='fn_scripts'
