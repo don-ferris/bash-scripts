@@ -345,6 +345,7 @@ command_not_found_handle() {
       new=$(apt-get -s install "$pkg" |
             awk '/^Inst/ && $3 !~ /^\[/ {print $2}')
       sudo apt-get install -y "$pkg" || return 127
+      clear
       "$cmd" "$@"
       rc=$?
       extra=$(apt-get -s purge $new |
