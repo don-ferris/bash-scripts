@@ -76,18 +76,6 @@ alias dl='wget -c'
 alias edit='nano'
 
 
-# VIEW a file: desktop opener if there is a desktop, else less
-#_________________________________________________________________
-fn_view() {
-  if [ -n "$DISPLAY$WAYLAND_DISPLAY" ] &&
-     command -v xdg-open >/dev/null; then
-     xdg-open "$1"
-  else
-    less "$1"
-  fi
-}
-
-
 #	VIEW a file: desktop opener if there is a desktop, else less
 #_________________________________________________________________
 fn_view() {
