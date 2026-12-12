@@ -339,13 +339,14 @@ command_not_found_handle() {
   case $a in
     p|P)
       sudo apt-get install -y "$pkg" || return 127
+      clear >/dev/tty
       "$cmd" "$@"
       return $? ;;
     t|T)
       new=$(apt-get -s install "$pkg" |
             awk '/^Inst/ && $3 !~ /^\[/ {print $2}')
       sudo apt-get install -y "$pkg" || return 127
-      clear
+      clear >/dev/tty
       "$cmd" "$@"
       rc=$?
       extra=$(apt-get -s purge $new |
