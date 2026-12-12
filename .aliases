@@ -76,31 +76,128 @@ alias dl='wget -c'
 alias edit='nano'
 
 
+# VIEW a file: desktop opener if there is a desktop, else less
+#_________________________________________________________________
+fn_view() {
+  if [ -n "$DISPLAY$WAYLAND_DISPLAY" ] &&
+     command -v xdg-open >/dev/null; then
+     xdg-open "$1"
+  else
+    less "$1"
+  fi
+}
+
+
+#	VIEW a file: desktop opener if there is a desktop, else less
+#_________________________________________________________________
+fn_view() {
+  if [ -n "$DISPLAY$WAYLAND_DISPLAY" ] &&
+     command -v xdg-open >/dev/null; then
+    xdg-open "$1"
+  else
+    less "$1"
+  fi
+}
+
+
 #	output file tree as text (ctrl+F!)
 #_________________________________________________________________
-alias filetree="find . -print | sed -e 's;[^/]*/;|____;g;s;____|; |;g' > .filetree && xdg-open .filetree"
+fn_filetree() {
+  find . -print |
+    sed -e 's;[^/]*/;|____;g;s;____|; |;g' > .filetree
+  fn_view .filetree
+}
+alias filetree='fn_filetree'
 
 
-#	git pull
+#	GIT - gpull / gpush (plain), fpull / fpush (force)
 #_________________________________________________________________
-alias gitpull='clear && echo "$GITTOKEN" | xclip -selection clipboard && git pull'
-# set env var GITTOKEN = [gittoken] in .bashrc
+fn_gcommit() {
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
+    { echo "Not in a git repo."; return 1; }
+  git add -A || return 1
+  git diff --cached --quiet && return 0
+  git commit -m "sync $(hostname) $(date +%F)"
+}
 
-#	git push
+gpull() {
+  git pull "$@" && return 0
+  echo "Pull failed. Overwrite LOCAL with: fpull"
+  return 1
+}
+
+gpush() {
+  fn_gcommit || return 1
+  git push "$@" && return 0
+  echo "Push rejected. Overwrite REMOTE with: fpush"
+  return 1
+}
+
+# fpull - remote wins; local work saved first (undoable)
+fpull() {
+  local u s
+  git symbolic-ref -q HEAD >/dev/null ||
+    { echo "Detached HEAD or not a repo."; return 1; }
+  u=$(git rev-parse --abbrev-ref '@{u}' 2>/dev/null) ||
+    { echo "No upstream branch set."; return 1; }
+  git fetch || return 1
+  s=backup-$(date +%Y%m%d-%H%M%S)
+  git branch "$s" || return 1
+  echo "Local commits saved on branch: $s"
+  if [ -n "$(git status --porcelain)" ]; then
+    git stash push -u -m "fpull $s" >/dev/null || return 1
+    echo "Uncommitted work saved: git stash list"
+  fi
+  git reset --hard "$u" || return 1
+  echo "Undo: git reset --hard $s ; git stash pop"
+}
+
+# fpush - local wins. Lists what it destroys, asks first.
+# fpush -y skips the question.
+fpush() {
+  local u n a
+  fn_gcommit || return 1
+  u=$(git rev-parse --abbrev-ref '@{u}' 2>/dev/null) ||
+    { echo "No upstream branch set."; return 1; }
+  git fetch || return 1
+  n=$(git rev-list --count "HEAD..$u")
+  if [ "$n" -gt 0 ]; then
+    echo "These $n remote commit(s) will be DESTROYED:"
+    git log --oneline "HEAD..$u"
+    if [ "$1" != "-y" ]; then
+      read -rp "Overwrite $u? [y/N] " a
+      case "$a" in
+        y|Y) ;;
+        *) echo "Cancelled."; return 1 ;;
+      esac
+    fi
+  fi
+  git push --force-with-lease
+}
+
+
+#	git token (copy to clipboard; desktop only)
 #_________________________________________________________________
-alias gitpush='clear && echo "$GITTOKEN" | xclip -selection clipboard && git commit -m "commit" && git push origin main'
-# set env var GITTOKEN = [gittoken] in .bashrc
-
-
-#	git token
-#_________________________________________________________________
-alias gittoken='[[ -z "$GITTOKEN" ]] && echo "GITTOKEN environment variable is not set. Edit ~/.bashrc and add a line near the bottom that says export gittoken=[your Github PAT]" || (echo "$GITTOKEN" | xclip -selection clipboard && echo "GitHub Personal Access Token has been copied to the clipboard.")'
+fn_gittoken() {
+  [ -n "$GITTOKEN" ] || {
+    echo "GITTOKEN is not set. Add to ~/.bashrc:"
+    echo "export GITTOKEN=[your GitHub PAT]"
+    return 1
+  }
+  [ -n "$DISPLAY$WAYLAND_DISPLAY" ] || {
+    echo "No desktop clipboard here."
+    return 1
+  }
+  echo "$GITTOKEN" | xclip -selection clipboard &&
+    echo "GitHub token copied to the clipboard."
+}
+alias gittoken='fn_gittoken'
 
 
 #	INST - apt -install
 #_________________________________________________________________
-alias inst='apt install -y'
-alias install='apt install -y'
+alias inst='sudo apt install -y'
+alias install='sudo apt install -y'
 
 
 #	List aliases
@@ -204,7 +301,7 @@ fn_sysinfo() {
   echo "
   
     " >> $OUTFILE
-  xdg-open $OUTFILE
+  fn_view "$OUTFILE"
 }
 alias sysinfo='fn_sysinfo'
 
@@ -228,3 +325,51 @@ alias top10mem='ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%mem | head'
 #_________________________________________________________________
 alias upd8='sudo apt update && sudo apt upgrade -y'
 
+
+#	MISSING TOOL - offer to install it: [p]ermanently or
+#	[t]emporarily (removed again once the command finishes)
+#_________________________________________________________________
+command_not_found_handle() {
+  local cmd=$1 pkg new extra a rc
+  shift
+  case $cmd in
+    ping)                      pkg=iputils-ping ;;
+    ps|free|watch|pgrep|pkill) pkg=procps ;;
+    dig|nslookup)              pkg=bind9-dnsutils ;;
+    *)                         pkg=$cmd ;;
+  esac
+  if ! [[ $cmd =~ ^[a-z0-9][a-z0-9+.-]*$ ]] ||
+     [ ! -r /dev/tty ] ||
+     ! apt-cache show "$pkg" >/dev/null 2>&1 ||
+     dpkg -s "$pkg" >/dev/null 2>&1; then
+    echo "bash: $cmd: command not found" >&2
+    return 127
+  fi
+  echo "'$cmd' is not installed (package: $pkg)." >&2
+  echo "Install: [p]ermanently [t]emporarily [n]o" >&2
+  read -rp "Choose p, t or n: " a </dev/tty
+  case $a in
+    p|P)
+      sudo apt-get install -y "$pkg" || return 127
+      "$cmd" "$@"
+      return $? ;;
+    t|T)
+      new=$(apt-get -s install "$pkg" |
+            awk '/^Inst/ && $3 !~ /^\[/ {print $2}')
+      sudo apt-get install -y "$pkg" || return 127
+      "$cmd" "$@"
+      rc=$?
+      extra=$(apt-get -s purge $new |
+              awk '/^Purg/ {print $2}' |
+              grep -vxF -f <(printf '%s\n' $new))
+      if [ -n "$extra" ]; then
+        echo "Kept $new: would also remove $extra" >&2
+      else
+        echo "Removing temporary install: $new" >&2
+        sudo apt-get purge -y $new >/dev/null
+      fi
+      return $rc ;;
+    *)
+      return 127 ;;
+  esac
+}
